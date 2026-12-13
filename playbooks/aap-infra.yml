@@ -49,6 +49,8 @@
   hosts: localhost
   connection: local
   gather_facts: false
+  any_errors_fatal: true
+  no_log: true
   tasks:
     - name: Require the AutoDeploy private checkout from the deployer
       ansible.builtin.assert:
@@ -85,6 +87,11 @@
       vars:
         shared: >-
           {{ autodeploy_inventory_file.all.vars }}
+
+    - name: Initialize protected deployment-only provenance when requested
+      ansible.builtin.include_tasks: tasks/lifecycle-init.yml
+      when: usecase_infra_receipt_file is defined
+      no_log: true
 
     # SSH needs the private key as a file; it lives only in this run's
     # temporary directory and the last play removes it.
@@ -128,6 +135,8 @@
   hosts: hypervisor
   gather_facts: false
   become: true
+  any_errors_fatal: true
+  no_log: true
   vars:
     infra: "{{ hostvars['localhost'] }}"
     satellite: "{{ infra.sniper_infra_satellite }}"
@@ -156,6 +165,54 @@
         - satellite.name in defined_vms.list_vms
         - not satellite_final_snapshot.stat.exists
 
+    - name: Guard disk and DHCP baselines before tracked VM creation
+      ansible.builtin.include_tasks: tasks/lifecycle-preflight.yml
+      when: infra.usecase_infra_receipt_file is defined
+      no_log: true
+
+    - name: Verify the retained receipts still match selected VM identities
+      ansible.builtin.assert:
+        that:
+          - item.created_by_deploy_usecase is sameas true
+          - item.os == 'rhel'
+          - item.disks == [infra.sniper_infra_vm_dir ~ '/' ~ item.name ~ '.qcow2']
+          - item.ip == selected_vm.ip
+          - >-
+            item.nics == [{'network': infra.sniper_infra_network, 'mac': selected_vm.mac, 'ip': selected_vm.ip}]
+        fail_msg: A recorded VM selection changed; reconcile its prior receipt before deployment.
+        quiet: true
+      vars:
+        selected_vm: "{{ infra.sniper_vms | selectattr('name', 'equalto', item.name) | first }}"
+      loop: "{{ sniper_lifecycle_receipt.created_vms | default([]) }}"
+      when: infra.usecase_infra_receipt_file is defined
+      no_log: true
+
+    - name: Use current network XML to verify retained VM receipts before mutation
+      ansible.builtin.set_fact:
+        sniper_lifecycle_after_network: "{{ sniper_lifecycle_before_network }}"
+      when: infra.usecase_infra_receipt_file is defined
+      no_log: true
+
+    - name: Verify exact retained VM identities without adopting preexisting guests
+      ansible.builtin.include_tasks: tasks/lifecycle-vm-record.yml
+      vars:
+        sniper_lifecycle_vm: "{{ infra.sniper_vms | selectattr('name', 'equalto', sniper_lifecycle_previous_vm.name) | first }}"
+        sniper_lifecycle_expected_uuid: "{{ sniper_lifecycle_previous_vm.uuid }}"
+        sniper_lifecycle_append: false
+      loop: "{{ sniper_lifecycle_receipt.created_vms | default([]) }}"
+      loop_control:
+        loop_var: sniper_lifecycle_previous_vm
+      when: infra.usecase_infra_receipt_file is defined
+      no_log: true
+
+    - name: Record selected reused VM consumers without adopting creation ownership
+      ansible.builtin.include_tasks: tasks/lifecycle-vm-reference.yml
+      loop: "{{ infra.sniper_vms | selectattr('name', 'in', defined_vms.list_vms) | list }}"
+      loop_control:
+        loop_var: sniper_lifecycle_vm
+      when: infra.usecase_infra_receipt_file is defined
+      no_log: true
+
     - name: Create the VMs that do not exist yet
       ansible.builtin.include_role:
         name: rhel_vm
@@ -167,6 +224,47 @@
         rhel_vm_dir: "{{ infra.sniper_infra_vm_dir }}"
         rhel_vm_network: "{{ infra.sniper_infra_network }}"
 
+    - name: Recheck the physical provider after the shared role completed
+      ansible.builtin.include_tasks: tasks/lifecycle-provider.yml
+      when: infra.usecase_infra_receipt_file is defined
+      no_log: true
+
+    - name: Require actual creation facts to agree with the guarded absent-domain selection
+      ansible.builtin.assert:
+        that:
+          - rhel_vm_created | sort == sniper_lifecycle_candidates | map(attribute='name') | sort
+        fail_msg: VM existence changed during creation; the deployment receipt remains incomplete.
+        quiet: true
+      when: infra.usecase_infra_receipt_file is defined
+      no_log: true
+
+    - name: Read live and persistent DHCP state after the shared role completed
+      ansible.builtin.command:
+        argv: "{{ ['virsh', 'net-dumpxml', infra.sniper_infra_network] + item }}"
+      loop: [[], ['--inactive']]
+      register: sniper_lifecycle_after_network
+      changed_when: false
+      when: infra.usecase_infra_receipt_file is defined
+      no_log: true
+
+    - name: Record actual deployment-created VM identities before guest setup
+      ansible.builtin.include_tasks: tasks/lifecycle-vm-record.yml
+      vars:
+        sniper_lifecycle_append: true
+      loop: "{{ infra.sniper_vms | selectattr('name', 'in', rhel_vm_created) | list }}"
+      loop_control:
+        loop_var: sniper_lifecycle_vm
+      when: infra.usecase_infra_receipt_file is defined
+      no_log: true
+
+    - name: Record every selected current VM as a consumer reference
+      ansible.builtin.include_tasks: tasks/lifecycle-vm-reference.yml
+      loop: "{{ infra.sniper_vms }}"
+      loop_control:
+        loop_var: sniper_lifecycle_vm
+      when: infra.usecase_infra_receipt_file is defined
+      no_log: true
+
 # Only VMs created in this run; an existing Satellite stays untouched. The
 # clients are only waited for (register: false); they register to the
 # Satellite in the workflow. Destroy VMs unregisters the Satellite again.
@@ -174,6 +272,8 @@
   hosts: rhel_vm_created
   gather_facts: false
   become: true
+  any_errors_fatal: true
+  no_log: true
   vars:
     infra: "{{ hostvars['localhost'] }}"
   tasks:
@@ -202,7 +302,31 @@
   hosts: localhost
   connection: local
   gather_facts: false
+  any_errors_fatal: true
+  no_log: true
   tasks:
+    - name: Require provider references for every selected created or reused VM
+      ansible.builtin.assert:
+        that:
+          - hostvars['hypervisor'].sniper_lifecycle_receipt.provider_uuid is defined
+          - >-
+            (hostvars['hypervisor'].sniper_lifecycle_receipt.referenced_vms | map(attribute='name') | list | sort)
+            == (sniper_vms | map(attribute='name') | list | sort)
+        fail_msg: Every selected VM needs actual provider/domain consumer evidence before completion.
+        quiet: true
+      when: usecase_infra_receipt_file is defined
+      no_log: true
+
+    - name: Mark only the fully completed supported deployment receipt complete
+      ansible.builtin.copy:
+        content: >-
+          {{ hostvars['hypervisor'].sniper_lifecycle_receipt |
+             combine({'complete': true, 'effects_complete': true}) | to_nice_json }}
+        dest: "{{ usecase_infra_receipt_file }}"
+        mode: '0600'
+      when: usecase_infra_receipt_file is defined
+      no_log: true
+
     - name: Remove the SSH private key file
       ansible.builtin.file:
         path: "{{ sniper_infra_ssh_key.path }}"

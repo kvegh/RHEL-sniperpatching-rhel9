@@ -1,0 +1,46 @@
+---
+# The pinned native libvirt collection has no capabilities host-UUID operation.
+- name: Read the actual libvirt provider capabilities
+  ansible.builtin.command:
+    argv: [virsh, --connect, 'qemu:///system', capabilities]
+  register: sniper_lifecycle_capabilities
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Extract only the capabilities host UUID
+  ansible.builtin.set_fact:
+    sniper_lifecycle_provider_uuids: >-
+      {{ (sniper_lifecycle_capabilities.stdout | regex_findall(sniper_lifecycle_capabilities_host_pattern)
+          | first | default('')) | regex_findall(sniper_lifecycle_capabilities_uuid_pattern) }}
+  vars:
+    sniper_lifecycle_capabilities_host_pattern: '(?s)<host\b[^>]*>.*?</host>'
+    sniper_lifecycle_capabilities_uuid_pattern: '<uuid>\s*([^<]+?)\s*</uuid>'
+  no_log: true
+
+- name: Require actual stable provider identity before using any VM receipt
+  ansible.builtin.assert:
+    that:
+      - sniper_lifecycle_provider_uuids | length == 1
+      - sniper_lifecycle_provider_uuids[0] | lower != '00000000-0000-0000-0000-000000000000'
+      - sniper_lifecycle_provider_uuids[0] is match('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
+      - >-
+        sniper_lifecycle_receipt.provider_uuid | default(sniper_lifecycle_provider_uuids[0] | lower)
+        == sniper_lifecycle_provider_uuids[0] | lower
+    fail_msg: Provider UUID evidence is missing or changed; aliases and addresses cannot replace actual provider identity.
+    quiet: true
+  no_log: true
+
+- name: Require all retained creation and reference evidence to identify this provider
+  ansible.builtin.assert:
+    that: item.provider_uuid | default('') == sniper_lifecycle_provider_uuids[0] | lower
+    fail_msg: A retained VM receipt lacks or mismatches the actual provider UUID; reconcile it before deployment.
+    quiet: true
+  loop: "{{ sniper_lifecycle_receipt.created_vms + (sniper_lifecycle_receipt.referenced_vms | default([])) }}"
+  no_log: true
+
+- name: Keep the verified provider UUID for this observation stage
+  ansible.builtin.set_fact:
+    sniper_lifecycle_provider_uuid: "{{ sniper_lifecycle_provider_uuids[0] | lower }}"
+    sniper_lifecycle_receipt: "{{ sniper_lifecycle_receipt | combine({'provider_uuid': sniper_lifecycle_provider_uuids[0] | lower}) }}"
+  no_log: true

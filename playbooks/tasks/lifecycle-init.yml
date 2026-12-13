@@ -1,0 +1,78 @@
+---
+# Only protected JSON paths from AutoDeploy enable this optional contract.
+- name: Require both protected receipt paths from the existing runner
+  ansible.builtin.assert:
+    that:
+      - usecase_infra_receipt_file is string and usecase_infra_receipt_file.startswith('/')
+      - usecase_infra_previous_receipt_file is defined
+      - usecase_infra_previous_receipt_file is string and usecase_infra_previous_receipt_file.startswith('/')
+      - usecase_infra_receipt_file != usecase_infra_previous_receipt_file
+    fail_msg: Tracked deployment requires distinct absolute protected current and previous receipt paths.
+    quiet: true
+  no_log: true
+
+- name: Inspect the runner's protected receipt files without following links
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: false
+    get_checksum: false
+    get_mime: false
+  loop: ["{{ usecase_infra_receipt_file }}", "{{ usecase_infra_previous_receipt_file }}"]
+  register: sniper_lifecycle_receipt_paths
+  no_log: true
+
+- name: Require existing regular receipt files
+  ansible.builtin.assert:
+    that:
+      - item.stat.isreg | default(false)
+      - not (item.stat.islnk | default(false))
+    fail_msg: Receipt paths must be existing regular protected files supplied by the runner.
+    quiet: true
+  loop: "{{ sniper_lifecycle_receipt_paths.results }}"
+  no_log: true
+
+- name: Read the previous protected deployment receipt
+  ansible.builtin.include_vars:
+    file: "{{ usecase_infra_previous_receipt_file }}"
+    name: sniper_lifecycle_previous
+  no_log: true
+
+- name: Require a complete prior Sniper receipt before a tracked repeat
+  ansible.builtin.assert:
+    that:
+      - sniper_lifecycle_previous is mapping
+      - >-
+        sniper_lifecycle_previous | length == 0 or
+        (sniper_lifecycle_previous.schema_version | default(0) == 1 and
+         sniper_lifecycle_previous.producer | default('') == 'sniper_rhel9' and
+         sniper_lifecycle_previous.instance_key | default('') == usecase_target_aap and
+         sniper_lifecycle_previous.project_label | default('') == 'sniper_patching' and
+         sniper_lifecycle_previous.complete | default(false) == true and
+         sniper_lifecycle_previous.effects_complete | default(false) == true)
+      - sniper_lifecycle_previous.external_effects | default([]) == []
+      - sniper_lifecycle_previous.hooks | default({}) == {}
+      - sniper_lifecycle_previous.created_vms | default([]) is sequence
+      - sniper_lifecycle_previous.created_vms | default([]) is not string
+      - sniper_lifecycle_previous.created_vms | default([]) is not mapping
+    fail_msg: An incomplete or unknown previous Sniper receipt needs reconciliation before tracked deployment.
+    quiet: true
+  no_log: true
+
+- name: Start an incomplete receipt before infrastructure effects
+  ansible.builtin.set_fact:
+    sniper_lifecycle_receipt: >-
+      {{ sniper_lifecycle_previous | combine({
+           'schema_version': 1, 'producer': 'sniper_rhel9',
+           'instance_key': usecase_target_aap, 'project_label': 'sniper_patching',
+           'complete': false, 'effects_complete': false,
+           'created_vms': sniper_lifecycle_previous.created_vms | default([]),
+           'referenced_vms': sniper_lifecycle_previous.referenced_vms | default([]),
+           'external_effects': [], 'hooks': {}}) }}
+  no_log: true
+
+- name: Persist the incomplete protected receipt before any hypervisor mutation
+  ansible.builtin.copy:
+    content: "{{ sniper_lifecycle_receipt | to_nice_json }}"
+    dest: "{{ usecase_infra_receipt_file }}"
+    mode: '0600'
+  no_log: true

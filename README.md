@@ -1,5 +1,130 @@
 # RHEL sniper patching (rhel9)
 
+Source version **1.2.0** (authoritative [`VERSION`](VERSION)) adds deployment-only
+removal receipts and exact shared VM consumer evidence. This is the coordinated
+source delivery from 1.1.2; publication and live acceptance are separate checks.
+No live deployment or cleanup is established by this version/documentation update.
+
+The coordinated **Remove UseCase from AAP** workflow plans first, cleans up
+tracked infrastructure, removes AAP content, reverses AAP configuration, then
+verifies the result. This repository supplies its infrastructure evidence and
+owning reversal behavior; the private CaC and CoP path manage AAP objects/settings.
+Only the last shared VM consumer may retire a proven deployment-created guest.
+That guest is a volatile complete unit, including its later workload data and
+snapshots. Pre-existing/reused VMs, separate workload-created resources and shared
+backend/base images remain preserved. Unknown provenance or later conflicting
+changes block cleanup rather than being guessed away.
+
+## Shared VM consumers across AAP instances
+
+Source verification: **six affected native provider/reference cases passed in
+67.396s** on ansible-core **2.20.10** / Python **3.12.15**: new/reused/owned
+repeats, provider mismatch, nil identity and a reused runtime-overlay reference
+without creation adoption. Two affected post-format creation/collision checks
+also passed in **29.586s** on the same runtime.
+Selected reused Satellite/client references remain separate from creation proof.
+Their observed current file-backed storage can be referenced without claiming
+that this installation created it; `created_vms` remains restricted to verified
+deployment creation facts.
+These are isolated source fixtures, not a live provider/guest read or a deployed
+removal test. Commits and fresh remote publication remain part of the
+coordinated delivery. General shared-object versioning stays deferred.
+
+The user approved one shared, whole-file Vault-encrypted VM consumer registry in
+private AutoDeploy CaC, alongside its per-AAP records. Consumers are exact
+AAP-instance/project pairs. A deployment-created VM is retired only after its
+last consumer releases it; its original creation evidence remains provenance,
+not per-project ownership. Reused/pre-existing VMs do not become deployment-created
+when another use case references them.
+
+This owning deployment emits the actual libvirt provider UUID from the
+capabilities host UUID and the exact domain UUID for every selected created or
+reused guest. Provider aliases, IP addresses, names and credential fields are not
+provider identity. References do not authorize unknown guest bootstrap or replace
+creation/file/NIC/NVRAM evidence. Existing mutation guards, protected inputs and
+shared backend/base-image preservation remain in force.
+
+The existing native libvirt collection does not expose host capabilities UUID;
+a bounded read-only `virsh capabilities` supplies that missing observation. No
+new helper, dependency, service, CMDB or credential source is selected. The
+approved decision was recorded before producer changes. Publication and live
+acceptance remain separate outcomes.
+
+## Deployment-only removal receipts — source implementation
+
+The approved removal boundary covers only VMs actually created by the
+AutoDeploy **Deploy UseCase** infrastructure step. A reused Satellite and other
+pre-existing VMs remain untouched. The receipt records VM creation rather than
+later Satellite installation or patching operations. A proven deployment-created
+VM can nevertheless retire as a whole volatile unit, including its later data
+and snapshots, after the last consumer releases it.
+Shared base images and the existing libvirt network remain shared prerequisites.
+
+The existing infrastructure runner supplies `usecase_infra_receipt_file` and
+`usecase_infra_previous_receipt_file` as distinct protected temporary JSON paths.
+Without those paths, the existing manual deployment route remains available.
+Tracked deployment writes an incomplete receipt before infrastructure changes,
+rejects candidate disk/DHCP collisions in live and persistent network state,
+and records only the shared role's actual creation facts after native UUID,
+disk and NIC readback. Guest setup and the manifest copy must finish before the
+receipt becomes complete. A failed later step retains verified partial records.
+
+Repeated deployment preserves cumulative created-VM identities and the earliest
+baseline. It verifies retained UUID/disk/NIC identities before creating anything
+else. Missing previously recorded guests, changed selections, incomplete prior
+receipts or unknown provenance require explicit reconciliation. No existing guest
+is adopted merely because its name matches configuration. Shared base-image
+files are read-only inputs; the existing network is retained, with only proven
+new guest DHCP reservations belonging to the creation receipt.
+
+The supported creation shape is one file-backed disk and one libvirt network
+NIC. Unverified NVRAM, TPM, filesystem/passthrough devices or additional disk/NIC
+effects keep the receipt incomplete and block automated removal. If such a shape
+is discovered after creation, the attempt remains recorded for reconciliation;
+the code does not invent ownership of unverified resources. The old project
+destroy job is not the deployment-only removal implementation.
+
+The user approved treating a deployment-created VM as one retirement unit:
+its later workload data and snapshots are volatile and can be retired with it.
+Preexisting VMs and separate VMs created by later workload jobs remain outside
+the creation receipt. Generic retirement must still verify the exact VM and its
+supported snapshot/storage artifacts. This producer does not establish downstream
+storage cleanup or live acceptance by itself.
+
+Run the local receipt fixtures with an existing Ansible 2.20 runtime and PyYAML:
+
+```sh
+python3 -m unittest discover -s tests -p test_sniper_lifecycle.py -v
+```
+
+These native tests use owned temporary files and fixture boundaries for libvirt
+reads/creation. They check reuse, cumulative provenance, disk/DHCP collisions,
+UUID/disk/NIC drift, unsupported effects, partial failure and protected output.
+Primary file-backed disk checks prevent a different disk type from borrowing
+an expected identity from nested backing-file metadata.
+They install nothing and contact no live target. Full source syntax additionally
+needs the existing shared `rhel_vm` role and declared collections. `virsh`
+reads persistent network XML because `community.libvirt.virt_net` has no
+inactive-XML parameter; this uses the hypervisor's existing libvirt tooling.
+See the [module parameters](https://docs.ansible.com/projects/ansible/latest/collections/community/libvirt/virt_net_module.html)
+and [native command reference](https://libvirt.org/manpages/virsh.html#net-dumpxml).
+Earlier receipt validation passed the twelve-method suite in 199.206s and two
+final disk-type/positive checks in 42.677s on core 2.20.10, covering the then-current
+thirteen methods. The current provider/reference additions have the scoped
+six-case and post-format results above; a new full-suite result is not claimed.
+Earlier full-entrypoint syntax plus current YAML/Python/whitespace checks are
+source evidence. No live deployment, retirement or functional acceptance is
+established by them.
+
+Receipts establish creation provenance, not absence of other consumers. Sniper
+permits the same VM set to be reused from different AAPs on one hypervisor.
+The coordinated AutoDeploy removal workflow uses the approved encrypted shared
+VM registry to release an exact AAP-instance/project consumer and permit bounded
+retirement only for the last consumer of a proven deployment-created guest. This
+owning producer supplies the evidence; it does not independently implement the
+registry claim/consumer transaction. Unknown legacy usage still blocks unsafe
+retirement. A per-instance creation receipt alone never establishes exclusive use.
+
 ## AAP labels (1.1.2)
 
 Use `sniper_patching` as the common project label and retain `sniper_rhel9`
@@ -7,15 +132,14 @@ for this variant. The owning private companion 0.23.1 declares both labels on
 all fifteen job templates and the deployment/test workflow. Inventory label
 metadata is maintained in that companion for the AutoDeploy label-association
 step; the certified Controller inventory module does not expose labels.
-This source update changes label configuration and documentation only. It does
+The earlier 1.1.2 label update changed label configuration and documentation only. It does
 not launch patching, provisioning or the workflow, and it does not establish
 live label acceptance. The RHEL7 workshop keeps its own `sniper_rhel7` label
 next to the same common project label.
 
-
 ## AutoDeploy standard inventory reader — 2026-12-12 17:49 CET source preparation
 
-Working source **1.1.2** reads the shared AutoDeploy configuration from the
+The inventory reader introduced in **1.1.2** reads shared AutoDeploy configuration from the
 standard private inventory's `all.vars`, replacing the former CoP inventory
 object selector. Use matching private companion **0.23.1** and AutoDeploy's
 Git-inventory migration together; the private infra input supplies the relative
@@ -33,13 +157,12 @@ change was part of these source checks. Publication and deployed functional
 acceptance remain separate. Existing functional procedures below still apply
 after an authorized deployment; historic results do not prove this revision.
 
-Version **1.1.2** (file [`VERSION`](VERSION)). Quick guide: [TLDR.md](TLDR.md).
+Source version **1.2.0** (file [`VERSION`](VERSION)). Quick guide: [TLDR.md](TLDR.md).
 Demo visualization: <https://kvegh.github.io/RHEL-sniperpatching-rhel9/> (source in [`demo/`](demo/README.md)).
 
 Full `aap-infra.yml` syntax also passed in the cached target EE with copies of
 the already installed local collections and shared AutoDeploy roles. This checks
 syntax, not execution against a hypervisor.
-
 
 ## Continuation and evidence
 
@@ -73,6 +196,11 @@ source-path failure reflects intentionally pinned old implementation excerpts.
 Neither observation establishes a new automation defect. Actual browser rendering
 remains unverified; the user declined browser installation.
 
+This 1.2.0 receipt/shared-consumer delivery starts from source 1.1.2. An older
+unpublished migration draft also used the number 1.2.0 for different changes;
+its exact commit below remains the identifier. Reusing the version number does
+not publish that draft or establish its generic-job migration acceptance.
+
 A separate local integration commit `8bddfef955efc46f1fb77506a73eee083f7a76aa`
 (working version 1.2.0; private companion `7dbeeb95f31922bc31c0493d621338441fc691c7`,
 0.22.0) replaces the project destroy job with AutoDeploy's generic retirement.
@@ -96,7 +224,8 @@ private template/catalog alignment must land with them. Preserve the existing
 built-Satellite guard and cold snapshots. Shared generic-job availability and
 actual lifecycle acceptance are dependencies, not proved by the December 9 demo.
 Commit references provide provenance; their unpublished bytes cannot be recovered
-from remote main. The published baseline remains the documented working baseline.
+from remote main. That historical published checkpoint remains separate from
+the current 1.2.0 receipt/shared-consumer delivery.
 
 AutoDeploy owns shared VM creation/setup. Its roles follow `main` without an
 independent pin; changes must be coordinated with consumers. Setup applies only
@@ -145,8 +274,10 @@ A deployment never changes an existing Satellite (user decision 2026-12-06):
   (re)created; "Prepare Satellite host" stops the build;
 - Satellite VM without the final snapshot: a build is running or failed, the
   deployment stops with a message;
-- destroying happens only with the job template "Destroy VMs". Failures: fix the
-  cause, then destroy and deploy again.
+- the historical project-owned "Destroy VMs" job is a separate manual path.
+  Coordinated Remove UseCase uses exact creation evidence and the last-consumer
+  registry guard before retiring a deployment-created VM. A reused/pre-existing
+  Satellite is preserved; failed or uncertain operations require reconciliation.
 
 One instance per hypervisor: two AAPs deploying this use case share the same VMs.
 

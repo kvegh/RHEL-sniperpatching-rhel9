@@ -1,0 +1,125 @@
+---
+- name: Require unambiguous bounded deployment selections
+  ansible.builtin.assert:
+    that:
+      - infra.sniper_vms | map(attribute='name') | unique | length == infra.sniper_vms | length
+      - infra.sniper_vms | map(attribute='mac') | map('lower') | unique | length == infra.sniper_vms | length
+      - infra.sniper_vms | map(attribute='ip') | unique | length == infra.sniper_vms | length
+      - infra.sniper_infra_vm_dir is match('^/')
+      - "'..' not in infra.sniper_infra_vm_dir.split('/')"
+      - infra.sniper_infra_network is string and infra.sniper_infra_network | length > 0
+    fail_msg: Tracked Sniper deployment requires unique VM identities and an absolute disk directory.
+    quiet: true
+  no_log: true
+
+- name: Validate selected VM names and network identities
+  ansible.builtin.assert:
+    that:
+      - item.name is match('^[a-zA-Z0-9][a-zA-Z0-9_.-]*$')
+      - item.mac is match('^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$')
+      - item.ip is match('^[0-9a-fA-F:.]+$')
+    fail_msg: A selected VM name, MAC or IP is invalid for native provenance checks.
+    quiet: true
+  loop: "{{ infra.sniper_vms }}"
+  no_log: true
+
+- name: Select only domains absent before this deployment
+  ansible.builtin.set_fact:
+    sniper_lifecycle_candidates: "{{ infra.sniper_vms | rejectattr('name', 'in', defined_vms.list_vms) | list }}"
+    sniper_lifecycle_receipt: "{{ infra.sniper_lifecycle_receipt }}"
+  no_log: true
+
+- name: Bind tracked VM evidence to the actual libvirt provider
+  ansible.builtin.include_tasks: lifecycle-provider.yml
+  no_log: true
+
+- name: Preserve the earliest deployment baseline and shared prerequisites
+  ansible.builtin.set_fact:
+    sniper_lifecycle_receipt: >-
+      {{ sniper_lifecycle_receipt | combine({
+           'deployment_baseline': sniper_lifecycle_receipt.deployment_baseline | default({
+             'preexisting_vms': infra.sniper_vms | map(attribute='name') | intersect(defined_vms.list_vms),
+             'shared_network': infra.sniper_infra_network,
+             'base_images': 'read_only_shared_prerequisites'}),
+           'creation_attempts': sniper_lifecycle_candidates | map(attribute='name') | list}) }}
+  no_log: true
+
+- name: Refuse implicit replacement or removal of a previously recorded VM
+  ansible.builtin.assert:
+    that:
+      - sniper_lifecycle_receipt.created_vms | map(attribute='name') | difference(infra.sniper_vms | map(attribute='name') | list) | length == 0
+      - sniper_lifecycle_receipt.created_vms | map(attribute='name') | difference(defined_vms.list_vms) | length == 0
+      - sniper_lifecycle_receipt.created_vms | map(attribute='uuid') | unique | length == sniper_lifecycle_receipt.created_vms | length
+      - sniper_lifecycle_receipt.created_vms | map(attribute='name') | unique | length == sniper_lifecycle_receipt.created_vms | length
+    fail_msg: Previously recorded VMs must retain their identities; reconcile missing or removed selections explicitly.
+    quiet: true
+  no_log: true
+
+- name: Verify the selected disk directory itself is not a link
+  ansible.builtin.stat:
+    path: "{{ infra.sniper_infra_vm_dir }}"
+    follow: false
+    get_checksum: false
+    get_mime: false
+  register: sniper_lifecycle_disk_directory
+  no_log: true
+
+- name: Require the existing real disk directory
+  ansible.builtin.assert:
+    that:
+      - sniper_lifecycle_disk_directory.stat.isdir | default(false)
+      - not (sniper_lifecycle_disk_directory.stat.islnk | default(false))
+    fail_msg: The configured VM disk directory must already exist as a real directory.
+    quiet: true
+  no_log: true
+
+- name: Inspect every candidate disk without following a file link
+  ansible.builtin.stat:
+    path: "{{ infra.sniper_infra_vm_dir }}/{{ item.name }}.qcow2"
+    follow: false
+    get_checksum: false
+    get_mime: false
+  loop: "{{ sniper_lifecycle_candidates }}"
+  register: sniper_lifecycle_candidate_disks
+  no_log: true
+
+- name: Refuse preexisting candidate disks before the shared role can overwrite them
+  ansible.builtin.assert:
+    that: not item.stat.exists
+    fail_msg: An absent-domain disk already exists; reconcile it before creating any tracked VM.
+    quiet: true
+  loop: "{{ sniper_lifecycle_candidate_disks.results }}"
+  no_log: true
+
+# virt_net has no inactive-XML flag. Native virsh reads both configurations;
+# they make no state change and add no client or dependency.
+- name: Read live and persistent XML of the existing shared network
+  ansible.builtin.command:
+    argv: "{{ ['virsh', 'net-dumpxml', infra.sniper_infra_network] + item }}"
+  loop: [[], ['--inactive']]
+  register: sniper_lifecycle_before_network
+  changed_when: false
+  no_log: true
+
+- name: Require no preexisting DHCP identity for any newly selected domain
+  ansible.builtin.assert:
+    that:
+      - item.1.stdout | lower | regex_findall(sniper_lifecycle_dhcp_collision) | length == 0
+    fail_msg: A candidate VM already has a DHCP name, MAC or IP; no tracked VM was created.
+    quiet: true
+  loop: "{{ sniper_lifecycle_candidates | product(sniper_lifecycle_before_network.results) | list }}"
+  vars:
+    sniper_lifecycle_dhcp_collision: >-
+      (?x)<host\b[^>]*(?:\bmac=["']{{ item.0.mac | lower | regex_escape }}["']
+      |\bname=["']{{ item.0.name | lower | regex_escape }}["']
+      |\bip=["']{{ item.0.ip | lower | regex_escape }}["'])[^>]*>
+  no_log: true
+
+- name: Persist preflight provenance before calling the shared creation role
+  ansible.builtin.copy:
+    content: "{{ sniper_lifecycle_receipt | to_nice_json }}"
+    dest: "{{ infra.usecase_infra_receipt_file }}"
+    mode: '0600'
+  delegate_to: localhost
+  become: false
+  no_log: true

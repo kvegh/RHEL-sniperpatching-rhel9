@@ -1,5 +1,80 @@
 # Design decisions history
 
+## 1.2.0 — Lifecycle source delivery metadata — 2026-12-13 13:03:43 CET
+
+Prepare the minor feature version from 1.1.2 to 1.2.0 for the user-authorized
+removal/shared-consumer implementation. VERSION remains the authoritative numeric
+version. This entry records final source behavior and verification; the earlier
+before-code decisions are preserved below.
+
+Add protected native VM creation receipts and selected reused-guest references
+for the approved encrypted cross-AAP VM registry. Actual libvirt capabilities
+provider UUID plus domain UUID bind consumers; references do not upgrade a reused
+Satellite into created or authorize guest bootstrap. Only proven creation and the
+last consumer permit bounded whole-VM retirement, including volatile later data/
+snapshots. Shared images, existing network and separate workload-created VMs stay
+preserved. The old project destroy path is not the coordinated removal workflow.
+
+Six affected provider/reference cases passed in 67.396s, followed by two
+post-format positive/collision checks in 29.586s, on core 2.20.10 / Python 3.12.15.
+Five native lifecycle task files passed focused strict offline production lint
+with 0 rule findings. Earlier thirteen-method evidence predates provider tracking;
+no new full-suite or live deployment/retirement acceptance is claimed. An older
+unpublished generic-job migration draft used 1.2.0 too; its preserved commit ID,
+not this version number, identifies that different draft. This delivery does not
+silently include or publish it.
+
+Publication and live acceptance remain separate from prepared source metadata.
+No live action, credential change, model choice or new service is selected.
+The coordinating delivery records the actual implementation commit and fresh
+remote publication evidence after its serial commit/push; no commit is invented
+here. General shared-object usage/version negotiation remains deferred.
+
+
+## Shared VM producer source verification — 2026-12-13 12:58:10 CET
+
+Implemented the previously approved native provider/domain identity evidence.
+The producer reads actual libvirt capabilities host UUID, keeps full creation
+proof separate from selected created/reused consumer references, rejects nil or
+changed provider identities, and does not upgrade pre-existing/reused resources
+to created. References do not authorize unknown guest bootstrap.
+
+Six affected native provider/reference cases passed in67.396s on core2.20.10/Python3.12.15: new/reused/owned repeats, provider mismatch, nil identity and an actual reused runtime-overlay reference without creation adoption. Two affected post-format creation/collision checks also passed29.586s on the same target runtime.
+Selected reused Satellite and client references are recorded separately from creation proof. Their actual current file-backed storage can be referenced without being claimed created by this installation; the created array remains restricted to successful deployment creation facts.
+
+Native producer task lint is focused/offline using existing tooling; source
+fixtures substitute external effects and do not establish live deployment or
+removal. No provider/guest API call, secret decryption, dependency installation or
+Git operation ran. General version negotiation remains deferred. Publication and
+actual functional acceptance remain separate; implementation commit references
+will be recorded by the coordinated serial delivery.
+
+
+## Shared VM consumer identity evidence — 2026-12-13 12:32:22 CET
+
+Recorded before producer code changes. The user approved one shared, whole-file
+Vault-encrypted VM registry in the existing private AutoDeploy CaC repository,
+alongside per-AAP state, with consumers keyed by AAP-instance/project pairs.
+Only the last consumer may retire a proven deployment-created VM as a volatile
+complete unit. Keep original creation provenance while any consumer remains;
+adding a reference cannot turn pre-existing/reused guests into created resources.
+Exact original user-message time is unavailable; this is the source record time.
+
+This project supplies actual provider/domain identities for selected created and
+reused guests. Read the libvirt capabilities host UUID through existing read-only
+virsh because the pinned native libvirt collection lacks that capability. Use
+provider UUID plus domain UUID, never a hostname alias, IP or credential field.
+Existing exact disk/NIC/NVRAM creation receipts remain authoritative for deletion;
+references do not authorize unknown guest mutation or bootstrap. Unknown or
+mismatched provider evidence must stop, not be guessed from current aliases.
+
+Reuse existing protected state/CAS/Vault/credential mechanisms. No service, CMDB,
+new dependency, helper framework or live target action is authorized by this
+producer change. General shared-object versioning remains deferred. Status:
+decision documented before implementation; source tests, publication/versioning
+and live acceptance will be evidenced separately by the coordinating delivery.
+
+
 ## Correct the label rollout scope — 2026-12-13 11:02:31 CET
 
 The authorized label-only rollout selects the selected base-configured test AAP only. Earlier new-label
@@ -2667,3 +2742,70 @@ seventeen deployed HTML/script interaction checks pass, including the new
 both-run trigger check. The 36 local tests and static checks pass. No browser
 was installed; visual rendering remains unverified. No runtime automation or
 infrastructure changes were made.
+## 2026-12-13 12:00 CET — Record deployment-only VM provenance
+
+The user approved combined Remove UseCase from AAP using the per-instance
+AutoDeploy CaC state, limited to effects of Deploy UseCase. For RHEL9 Sniper,
+implement actual new-VM receipts rather than treating every VM in current
+configuration as deployment-owned. Reused Satellite instances, shared images
+and the existing network remain preserved; later workload jobs are outside this
+receipt. Generic guarded AutoDeploy retirement consumes exact UUID/disk/NIC
+receipts, avoiding another project destroy implementation.
+
+Before code, the selected source was inspected: Deploy UseCase creates missing
+VMs through the shared `rhel_vm` role and sets up only its newly created group.
+Satellite installation/content and demo snapshots run in later job templates.
+The planned change guards absent-domain disk/DHCP collisions, captures actual
+native libvirt identities, retains earliest prior provenance on repeats and
+refuses complete status for unsupported effects. This is source implementation
+authorization, not a live action, new credential source or broad host cleanup.
+Implementation/version/publication references and fixture results are pending.
+
+The source implementation now uses native Ansible tasks around the existing
+shared VM role. It emits incomplete protected JSON before effects, checks live
+and persistent DHCP plus absent disks, verifies actual created domain identities,
+retains cumulative receipts and completes only after guest setup succeeds.
+Previous owned identities are checked before any additional VM creation.
+No separate API client, filter plugin, credential source or cleanup engine was
+added. Native `virsh net-dumpxml --inactive` fills the collection module's missing
+persistent-XML selection; it is read-only and uses existing libvirt tooling.
+
+An initial native fixture stopped at YAML parsing; the mapping-containing
+assertion was corrected to a folded scalar. The subsequent full suite found an
+extra self-closing interface escaping a paired-interface count. The source now
+requires exactly one interface start tag as well as one supported network NIC.
+Full corrected regression results will be added after completion. Full entrypoint
+syntax passed in the existing core 2.20 EE with the existing installed community
+collection sources and shared role supplied to container tmpfs; no dependencies
+were installed. Live behavior remains unverified.
+
+During this work the user explicitly approved retiring a Deploy-created VM
+altogether, including later data and snapshots, because workload data is
+volatile. This resolves the earlier pending policy question. Preexisting VMs,
+separate later workload-created VMs, neighboring files and shared base/backing
+images remain preserved. Receipt production does not establish downstream
+generic retirement support for owned external snapshot chains/staged files;
+that integration remains separately pending and no live retirement was run.
+
+Source inspection also identified a disk-type ambiguity: an unsupported primary
+block disk could otherwise borrow an expected file path from nested backing
+metadata. The producer now requires a primary file-backed disk as well as exact
+path/count evidence. A native regression covers that refusal; the shared generic
+retirement owner has been informed for its separately assigned integration.
+
+### Source verification — 2026-12-13 12:16 CET
+
+The corrected twelve-method native suite passed in 199.206 seconds on existing
+core 2.20.10/Python 3.12.15. Two final targeted methods passed in 42.677 seconds
+after the primary-file-disk guard: a block primary cannot borrow backing-file
+identity, and the supported fresh three-VM path still completes. These runs cover
+all thirteen current methods. Full entrypoint syntax passed with existing shared
+role/collection source supplied to isolated tmpfs; YAML/Python parsing and owned
+changed-file whitespace checks passed. No live target, decryption, dependency
+installation or Git action ran. Implementation commit/version/publication remain
+pending the coordinated owner delivery.
+
+The existing documented topology also permits several AAPs to reuse one VM set.
+Creation provenance in one AAP's state does not establish exclusive current use
+across AAPs. This is a material removal prerequisite for that shared topology;
+no cross-instance registry or new architecture was silently introduced here.

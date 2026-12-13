@@ -1,0 +1,92 @@
+---
+- name: Read the exact current domain selected for receipt verification
+  community.libvirt.virt:
+    name: "{{ sniper_lifecycle_vm.name }}"
+    command: get_xml
+  register: sniper_lifecycle_domain
+  no_log: true
+
+- name: Inspect the selected VM disk without following links
+  ansible.builtin.stat:
+    path: "{{ infra.sniper_infra_vm_dir }}/{{ sniper_lifecycle_vm.name }}.qcow2"
+    follow: false
+    get_checksum: false
+    get_mime: false
+  register: sniper_lifecycle_record_disk
+  no_log: true
+
+- name: Extract bounded native domain identities
+  ansible.builtin.set_fact:
+    sniper_lifecycle_domain_uuids: "{{ sniper_lifecycle_domain.get_xml | regex_findall('<uuid>\\s*([^<]+?)\\s*</uuid>') }}"
+    sniper_lifecycle_domain_disks: "{{ sniper_lifecycle_domain.get_xml | regex_findall(sniper_lifecycle_disk_pattern) }}"
+    sniper_lifecycle_domain_interfaces: "{{ sniper_lifecycle_domain.get_xml | regex_findall('(?s)<interface\\b[^>]*>.*?</interface>') }}"
+  vars:
+    sniper_lifecycle_disk_pattern: >-
+      (?s)<disk\b(?=[^>]*\bdevice=["']disk["'])(?=[^>]*\btype=["']file["'])[^>]*>.*?<source\b[^>]*\bfile=["']([^"']+)["']
+  no_log: true
+
+- name: Require complete supported domain, disk and NIC provenance
+  ansible.builtin.assert:
+    that:
+      - sniper_lifecycle_domain.get_xml | regex_findall('<name>\\s*([^<]+?)\\s*</name>') == [sniper_lifecycle_vm.name]
+      - sniper_lifecycle_domain_uuids | length == 1
+      - sniper_lifecycle_domain_uuids[0] | lower != '00000000-0000-0000-0000-000000000000'
+      - sniper_lifecycle_domain_uuids[0] is match('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
+      - sniper_lifecycle_domain_disks == [infra.sniper_infra_vm_dir ~ '/' ~ sniper_lifecycle_vm.name ~ '.qcow2']
+      - sniper_lifecycle_domain.get_xml | regex_findall(sniper_lifecycle_disk_tag_pattern) | length == 1
+      - sniper_lifecycle_domain_interfaces | length == 1
+      - sniper_lifecycle_domain.get_xml | regex_findall('<interface\\b[^>]*>') | length == 1
+      - >-
+        sniper_lifecycle_domain_interfaces | select('search', sniper_lifecycle_nic_mac_pattern)
+        | select('search', sniper_lifecycle_nic_network_pattern) | list | length == 1
+      - sniper_lifecycle_domain.get_xml | regex_findall('<(?:nvram|tpm|filesystem|hostdev)\\b') | length == 0
+      - sniper_lifecycle_record_disk.stat.isreg | default(false)
+      - not (sniper_lifecycle_record_disk.stat.islnk | default(false))
+      - sniper_lifecycle_expected_uuid | default(sniper_lifecycle_domain_uuids[0]) == sniper_lifecycle_domain_uuids[0]
+    fail_msg: The domain has changed or contains unproven external effects; its receipt remains incomplete.
+    quiet: true
+  vars:
+    sniper_lifecycle_disk_tag_pattern: >-
+      (?s)<disk\b(?=[^>]*\bdevice=["']disk["'])[^>]*>
+    sniper_lifecycle_nic_mac_pattern: >-
+      (?i)<mac\b[^>]*\baddress=["']{{ sniper_lifecycle_vm.mac | regex_escape }}["']
+    sniper_lifecycle_nic_network_pattern: >-
+      <source\b[^>]*\bnetwork=["']{{ infra.sniper_infra_network | regex_escape }}["']
+  no_log: true
+
+- name: Require the exact new DHCP reservation in live and persistent network state
+  ansible.builtin.assert:
+    that: item.stdout | lower | regex_findall(sniper_lifecycle_dhcp_exact) | length == 1
+    fail_msg: The VM lacks its exact unique live and persistent DHCP identity; the receipt remains incomplete.
+    quiet: true
+  loop: "{{ sniper_lifecycle_after_network.results }}"
+  vars:
+    sniper_lifecycle_dhcp_exact: >-
+      (?x)<host\b
+      (?=[^>]*\bmac=["']{{ sniper_lifecycle_vm.mac | lower | regex_escape }}["'])
+      (?=[^>]*\bname=["']{{ sniper_lifecycle_vm.name | lower | regex_escape }}["'])
+      (?=[^>]*\bip=["']{{ sniper_lifecycle_vm.ip | lower | regex_escape }}["'])[^>]*>
+  no_log: true
+
+- name: Append only a VM the shared role actually created in this run
+  ansible.builtin.set_fact:
+    sniper_lifecycle_receipt: >-
+      {{ sniper_lifecycle_receipt | combine({'created_vms': sniper_lifecycle_receipt.created_vms + [{
+           'created_by_deploy_usecase': true, 'provider_uuid': sniper_lifecycle_provider_uuid,
+           'name': sniper_lifecycle_vm.name,
+           'os': 'rhel', 'ip': sniper_lifecycle_vm.ip,
+           'uuid': sniper_lifecycle_domain_uuids[0], 'disks': sniper_lifecycle_domain_disks,
+           'nics': [{'network': infra.sniper_infra_network, 'mac': sniper_lifecycle_vm.mac, 'ip': sniper_lifecycle_vm.ip}],
+           'inventory_hosts': [],
+           'baseline': {'domain_absent': true, 'disk_absent': true, 'dhcp_absent': true}}]}) }}
+  when: sniper_lifecycle_append | default(false) | bool
+  no_log: true
+
+- name: Persist verified partial creation identities before guest setup
+  ansible.builtin.copy:
+    content: "{{ sniper_lifecycle_receipt | to_nice_json }}"
+    dest: "{{ infra.usecase_infra_receipt_file }}"
+    mode: '0600'
+  delegate_to: localhost
+  become: false
+  no_log: true

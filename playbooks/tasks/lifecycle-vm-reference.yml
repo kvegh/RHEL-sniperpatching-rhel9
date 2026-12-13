@@ -1,0 +1,105 @@
+---
+# References identify consumption only; they never create a deletion/bootstrap
+# entitlement or relax the separate strict deployment-creation checks.
+- name: Observe the exact selected created or reused VM reference
+  no_log: true
+  vars:
+    sniper_reference_disk_pattern: >-
+      (?s)<disk\b(?=[^>]*\bdevice=["']disk["'])(?=[^>]*\btype=["']file["'])[^>]*>.*?<source\b[^>]*\bfile=["']([^"']+)["']
+    sniper_reference_disk_tag_pattern: >-
+      <disk\b(?=[^>]*\bdevice=["']disk["'])[^>]*>
+    sniper_reference_interface_pattern: '(?s)<interface\b[^>]*>.*?</interface>'
+    sniper_reference_name_pattern: '<name>\s*([^<]+?)\s*</name>'
+    sniper_reference_uuid_pattern: '<uuid>\s*([^<]+?)\s*</uuid>'
+    sniper_reference_nvram_text: '(?s)<nvram\b[^>]*>\s*([^<]+?)\s*</nvram>'
+    sniper_reference_nvram_source: '(?s)<nvram\b[^>]*>\s*<source\b[^>]*\bfile=["'']([^"'']+)["'']'
+  block:
+    - name: Read only the selected referenced domain
+      community.libvirt.virt:
+        command: get_xml
+        name: "{{ sniper_lifecycle_vm.name }}"
+      register: sniper_reference_domain
+
+    - name: Read its exact persistent domain identity
+      ansible.builtin.command:
+        argv: [virsh, --connect, 'qemu:///system', dumpxml, --inactive, "{{ sniper_lifecycle_vm.name }}"]
+      register: sniper_reference_persistent
+      changed_when: false
+      check_mode: false
+
+    - name: Extract actual referenced VM identity and storage facts
+      ansible.builtin.set_fact:
+        sniper_reference_uuids: "{{ sniper_reference_domain.get_xml | regex_findall(sniper_reference_uuid_pattern) }}"
+        sniper_reference_disks: "{{ sniper_reference_domain.get_xml | regex_findall(sniper_reference_disk_pattern) }}"
+        sniper_reference_interfaces: "{{ sniper_reference_domain.get_xml | regex_findall(sniper_reference_interface_pattern) }}"
+        sniper_reference_nvram: >-
+          {{ (sniper_reference_domain.get_xml | regex_findall(sniper_reference_nvram_text))
+             + (sniper_reference_domain.get_xml | regex_findall(sniper_reference_nvram_source)) }}
+
+    - name: Require an unambiguous actual provider and domain reference
+      ansible.builtin.assert:
+        that:
+          - sniper_lifecycle_provider_uuid is defined
+          - sniper_reference_uuids | length == 1
+          - sniper_reference_uuids[0] | lower != '00000000-0000-0000-0000-000000000000'
+          - sniper_reference_uuids[0] is match('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
+          - sniper_reference_persistent.stdout | regex_findall(sniper_reference_uuid_pattern) == sniper_reference_uuids
+          - sniper_reference_domain.get_xml | regex_findall(sniper_reference_name_pattern) == [sniper_lifecycle_vm.name]
+          - sniper_reference_disks | length > 0
+          - sniper_reference_domain.get_xml | regex_findall(sniper_reference_disk_tag_pattern) | length == sniper_reference_disks | length
+          - sniper_reference_interfaces | length == 1
+          - >-
+            sniper_reference_interfaces | select('search', sniper_reference_mac_pattern)
+            | select('search', sniper_reference_network_pattern) | list | length == 1
+          - sniper_reference_nvram | length <= 1
+          - sniper_reference_domain.get_xml | regex_findall('<nvram') | length == sniper_reference_nvram | length
+        fail_msg: Selected VM consumption lacks complete actual provider/domain/storage/NIC evidence; it cannot be committed.
+        quiet: true
+      vars:
+        sniper_reference_mac_pattern: >-
+          (?i)<mac\b[^>]*\baddress=["']{{ sniper_lifecycle_vm.mac | regex_escape }}["']
+        sniper_reference_network_pattern: >-
+          <source\b[^>]*\bnetwork=["']{{ infra.sniper_infra_network | regex_escape }}["']
+
+    - name: Refuse changing a previously recorded selected reference identity
+      ansible.builtin.assert:
+        that:
+          - item.provider_uuid == sniper_lifecycle_provider_uuid
+          - item.uuid == sniper_reference_uuids[0] | lower
+        fail_msg: A selected reused VM changed provider/domain identity; reconcile instead of rebinding its consumer.
+        quiet: true
+      loop: "{{ sniper_lifecycle_receipt.referenced_vms | default([]) | selectattr('name', 'equalto', sniper_lifecycle_vm.name) | list }}"
+
+    - name: Build a full reference without adopting an unknown guest as created
+      ansible.builtin.set_fact:
+        sniper_reference_record:
+          provider_uuid: "{{ sniper_lifecycle_provider_uuid }}"
+          uuid: "{{ sniper_reference_uuids[0] | lower }}"
+          name: "{{ sniper_lifecycle_vm.name }}"
+          os: rhel
+          ip: "{{ sniper_lifecycle_vm.ip }}"
+          disks: "{{ sniper_reference_disks }}"
+          nics: "{{ [{'network': infra.sniper_infra_network, 'mac': sniper_lifecycle_vm.mac, 'ip': sniper_lifecycle_vm.ip}] }}"
+          created_by_deploy_usecase: >-
+            {{ sniper_lifecycle_receipt.created_vms | selectattr('provider_uuid', 'equalto', sniper_lifecycle_provider_uuid)
+               | selectattr('uuid', 'equalto', sniper_reference_uuids[0] | lower) | list | length > 0 }}
+
+    - name: Add only an actual observed optional firmware path to the reference
+      ansible.builtin.set_fact:
+        sniper_reference_record: "{{ sniper_reference_record | combine({'nvram': sniper_reference_nvram[0]}) }}"
+      when: sniper_reference_nvram | length == 1
+
+    - name: Preserve cumulative consumer references independently of creation receipts
+      ansible.builtin.set_fact:
+        sniper_lifecycle_receipt: >-
+          {{ sniper_lifecycle_receipt | combine({'referenced_vms':
+               (sniper_lifecycle_receipt.referenced_vms | default([])
+                | rejectattr('uuid', 'equalto', sniper_reference_record.uuid) | list) + [sniper_reference_record]}) }}
+
+    - name: Persist protected reference evidence without claiming complete deployment
+      ansible.builtin.copy:
+        content: "{{ sniper_lifecycle_receipt | to_nice_json }}"
+        dest: "{{ infra.usecase_infra_receipt_file }}"
+        mode: '0600'
+      delegate_to: localhost
+      become: false
