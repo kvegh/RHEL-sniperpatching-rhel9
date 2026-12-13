@@ -1,5 +1,27 @@
 # Design decisions history
 
+## Preserve the deferred advisory-refresh scope — 2026-12-13 14:27 CET
+
+The user requested reviewing unfinished tasks and moving deferred work into the
+owning repository TODO before closing its backlog record. Expand the existing
+historical future-direction section in TODO.md for `bead-wd-v2w7`, rather than
+creating a second reminder. Agent-estimated ongoing necessity: 7/10; this is an
+assessment, not a user-assigned priority or approval to replace the catalog.
+
+The November 9 request for current 2026 advisories remains future discussion
+alongside the later deliberately historical RHEL9.4 scenario. Preserve that
+reconciliation requirement, research/acceptance conditions, current Test-to-Prod
+behavior, separate RHEL7 ownership and the need for actual operational authority.
+No advisory was researched or selected, no executable code/configuration/version changed,
+and no deployment or patching ran. The documentation transfer is not acceptance
+of a new baseline. README continues to link the owning TODO.
+
+Prepared from published main `8768e58a7d29ba758c837ce7af0458e231bc5c9c` in an
+isolated SSH clone; original checkouts are preserved. Documentation validation,
+commit and verified publication are recorded by the coordinating delivery after
+those steps occur. This entry does not claim them in advance.
+
+
 ## Publish lifecycle source 1.2.0 — 2026-12-13 13:06:57 CET
 
 Implementation commit `eab39f52b40e87cfdd3de4c2d04a19146ceaea5c` contains deployment-only VM receipt/shared-consumer

@@ -55,6 +55,26 @@ repository entitlement and host applicability with the user. Source: the direct
 November 9 request in the Security RHEL Patching conversation and its existing
 backlog record `bead-wd-v2w7`; live status remains in Beads.
 
+**Deferred advisory refresh — agent-estimated necessity 7/10, reviewed
+2026-12-13 CET.** The goal is a current security-demo advisory set, subject to
+reconciling that earlier request with the deliberately historical scenario.
+The repository retains this future work independently of the original tracker;
+this transfer does not start research, patching or provisioning.
+
+- Before implementation, agree the intended release/baseline, repositories,
+  entitlement and affected host scope. Keep the existing accepted catalog until
+  a replacement is selected; do not extend the RHEL7 workshop runtime or targets
+  from this RHEL9 backlog item.
+- Research acceptance: record authoritative Red Hat advisory mappings for the
+  selected PHP, kernel and OpenSSH examples, applicable package baselines,
+  chronological cutoffs and any same-day cutoff limitations. Reject examples
+  that the selected release/repositories cannot demonstrate.
+- Preserve runtime Satellite CVE resolution and the human Test-to-Prod flow:
+  one-advisory targeted patch, then a date-bounded full update. Any selected new
+  catalog must have repeatable expectations for affected-before/fixed-after
+  checks on both clients. End-to-end execution requires separately confirmed
+  targets and operational authority; the backlog transfer grants none.
+
 The general after-rewrite review was explicitly deferred by the user on
 2026-12-07. It includes the copied RHEL7 playbooks. The findings above remain
 findings against their stated revision until individually checked; later functional

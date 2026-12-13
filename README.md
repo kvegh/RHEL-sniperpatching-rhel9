@@ -402,7 +402,7 @@ Steps without a module, each commented in the playbook:
 
 ## Related
 
-- [TODO.md](TODO.md) - open review findings.
+- [TODO.md](TODO.md) - open review findings and deferred advisory-refresh scope.
 - [design_decisions_history.md](design_decisions_history.md) - decisions and commits.
 - [kvegh/RHEL-sniperpatching-rhel7](https://github.com/kvegh/RHEL-sniperpatching-rhel7) -
   the implemented workshop version (RHEL 7.9 clients on a provided Satellite);
