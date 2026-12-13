@@ -1,5 +1,12 @@
 # Design decisions history
 
+## Keep the advisory-refresh TODO brief — 2026-12-13 CET
+
+The user requested high-level TODO summaries only. Condense the transferred
+advisory-refresh item while preserving baseline reconciliation and separate
+RHEL7/operational boundaries; leave unrelated review findings unchanged.
+
+
 ## Publish the deferred advisory-refresh documentation — 2026-12-13 14:30:04 CET
 
 Documentation implementation `3e20d2232b4dee7148379a9fb4f9622d6436af37`
