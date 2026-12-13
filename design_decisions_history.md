@@ -5,6 +5,8 @@
 The user requested high-level TODO summaries only. Condense the transferred
 advisory-refresh item while preserving baseline reconciliation and separate
 RHEL7/operational boundaries; leave unrelated review findings unchanged.
+Documentation `ddff3d2857e97ed059a4407a7431637bceabe9ea` was independently
+verified on remote main by 2026-12-13 14:42:28 CET.
 
 
 ## Publish the deferred advisory-refresh documentation — 2026-12-13 14:30:04 CET
