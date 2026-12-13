@@ -1,11 +1,11 @@
 # RHEL sniper patching (rhel9): quick guide
 
-Working inventory-reader correction: **1.1.1**, paired with private
-**0.23.0** and AutoDeploy's standard Git inventory. Native core 2.20.10
+Working inventory-reader correction: **1.1.2**, paired with private
+**0.23.1** and AutoDeploy's standard Git inventory. Native core 2.20.10
 reader checks passed; this does not establish a new deployed application test.
 See [reader compatibility](README.md#autodeploy-standard-inventory-reader--2026-12-12-1749-cet-source-preparation).
 
-Version 1.1.1. Full guide: [README.md](README.md). Visualization:
+Version 1.1.2. Full guide: [README.md](README.md). Visualization:
 <https://kvegh.github.io/RHEL-sniperpatching-rhel9/>.
 
 **What:** AAP + Satellite patch one CVE or advisory: minor content view version with

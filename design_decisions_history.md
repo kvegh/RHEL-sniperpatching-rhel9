@@ -1,5 +1,35 @@
 # Design decisions history
 
+## Project label alignment — 2026-12-13 10:39:01 CET
+
+The user selected `sniper_patching` plus the existing OS-variant label for RHEL9 sniper patching, as part of the
+project-label correction. Keep the existing repository ownership: public setup
+or code/documentation here, with receiving-AAP configuration in the existing
+private companion where that project uses one. The user explicitly requested
+CaC and each project's own documentation before label-only rollout to the main
+AAP and the selected base-configured AAP. This grants no workload launch or
+installation of absent use cases; existing deferrals and runtime choices remain.
+
+Implementation changes the selected label definitions/associations and current
+patch metadata. No secret value, image, account, permission or application
+behavior is changed. Verification is limited to the source checks recorded by
+the coordinating worker until actual receiving-AAP relationship readback. The
+label CaC implementation is `901932a9d4e7f5930dbe801426a428708641117c`; live application remains unverified.
+
+
+Source-check note recorded 2026-12-13 10:42:35 CET.
+
+Source verification: the paired private definitions parse successfully and all
+fifteen job templates, the workflow and the inventory carry exactly
+`sniper_patching` plus `sniper_rhel9`. Comparing parsed old/new objects after
+removing labels found no other definition change. The companion's strict lint
+reports the same 74 pre-existing formatting findings as untouched HEAD
+(72 indentless-sequence indentation findings and two long lines). New inventory
+metadata was corrected to add no finding. Retaining the existing data formatting
+avoids unrelated churn for this label-only correction; strict lint is not
+reported as passed. No workload, live label apply or formal review ran here.
+
+
 ## Read AutoDeploy standard inventory (1.1.1) — 2026-12-12 17:49 CET
 
 Implementation commit for the source changes in this entry: `03e207f14c37f8dc34456cd1099d69c1abacfdfc`.

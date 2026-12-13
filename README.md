@@ -1,10 +1,23 @@
 # RHEL sniper patching (rhel9)
 
+## AAP labels (1.1.2)
+
+Use `sniper_patching` as the common project label and retain `sniper_rhel9`
+for this variant. The owning private companion 0.23.1 declares both labels on
+all fifteen job templates and the deployment/test workflow. Inventory label
+metadata is maintained in that companion for the AutoDeploy label-association
+step; the certified Controller inventory module does not expose labels.
+This source update changes label configuration and documentation only. It does
+not launch patching, provisioning or the workflow, and it does not establish
+live label acceptance. The RHEL7 workshop keeps its own `sniper_rhel7` label
+next to the same common project label.
+
+
 ## AutoDeploy standard inventory reader — 2026-12-12 17:49 CET source preparation
 
-Working source **1.1.1** reads the shared AutoDeploy configuration from the
+Working source **1.1.2** reads the shared AutoDeploy configuration from the
 standard private inventory's `all.vars`, replacing the former CoP inventory
-object selector. Use matching private companion **0.23.0** and AutoDeploy's
+object selector. Use matching private companion **0.23.1** and AutoDeploy's
 Git-inventory migration together; the private infra input supplies the relative
 path. No copy of shared network/account/key settings is introduced. Existing
 secret handling, VM decisions and the separate pending generic lifecycle
@@ -20,7 +33,7 @@ change was part of these source checks. Publication and deployed functional
 acceptance remain separate. Existing functional procedures below still apply
 after an authorized deployment; historic results do not prove this revision.
 
-Version **1.1.1** (file [`VERSION`](VERSION)). Quick guide: [TLDR.md](TLDR.md).
+Version **1.1.2** (file [`VERSION`](VERSION)). Quick guide: [TLDR.md](TLDR.md).
 Demo visualization: <https://kvegh.github.io/RHEL-sniperpatching-rhel9/> (source in [`demo/`](demo/README.md)).
 
 Full `aap-infra.yml` syntax also passed in the cached target EE with copies of
