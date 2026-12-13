@@ -1,5 +1,22 @@
 # Design decisions history
 
+## Publish the deferred advisory-refresh documentation — 2026-12-13 14:30:04 CET
+
+Documentation implementation `3e20d2232b4dee7148379a9fb4f9622d6436af37`
+updates only TODO.md, README.md and this history for `bead-wd-v2w7`.
+Scoped file/diff review, whitespace checks and checks for the TODO link,
+historical task identity and necessity estimate passed. No executable code,
+configuration, release version or runtime changed; no advisory research or
+operational acceptance is claimed.
+
+A normal fast-forward SSH push to the existing origin/main succeeded. A fresh,
+independent remote branch lookup returned
+`3e20d2232b4dee7148379a9fb4f9622d6436af37` for `refs/heads/main`, collected
+by 2026-12-13 14:30:04 CET. This verifies publication of the implementation;
+it supersedes that step's earlier prepared-only status below. The deferred
+baseline/advisory decision and separate execution authority remain unchanged.
+
+
 ## Preserve the deferred advisory-refresh scope — 2026-12-13 14:27 CET
 
 The user requested reviewing unfinished tasks and moving deferred work into the
